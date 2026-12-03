@@ -539,16 +539,16 @@ function slopePopup(s){
   const liftTxt = s.liftCats.size ? [...s.liftCats].map(c=>LIFT_CATS[c]?LIFT_CATS[c].l:"").join(", ") : "—";
   let areaTxt="", links="";
   if(s._resort){
-    areaTxt=`<br>Areál: <b>${s._resort.name}</b> (${resortLabel(s._resort.status)})`;
+    areaTxt=`<b>${s._resort.name}</b> (${resortLabel(s._resort.status)})`;
     links=resortLinks(s._resort.id);
   }else if(s._area){
-    areaTxt=`<br>Areál: <b>${s._area.name||"—"}</b>`;
+    areaTxt=`<b>${s._area.name||"—"}</b>`;
     if(s._area.website) links=`<div class="links"><a href="${s._area.website}" target="_blank" rel="noopener">🌐 Web areálu ↗</a></div>`;
   }
-  return `<b>${s.name||"Sjezdovka"}</b><br>`+
+  return areaTxt + `<br><b style="font-size:14px">Sjezdovka: ${s.name||"—"}</b><br>`+
     `Obtížnost: <b>${DIFF[s.diff].l}</b><br>Délka: <b>${fmtLen(s.len)}</b><br>Lanovky: ${liftTxt}`+
     (s.country?`<br>Země: <b>${COUNTRIES[s.country]?COUNTRIES[s.country].l:s.country}</b>`:"")+
-    areaTxt + links +
+    links +
     (s.lr&&s.item?`<div class="dyn" data-lr="${s.lr}" data-item="${s.item}">načítám detail…</div>`:"");
 }
 
@@ -584,6 +584,7 @@ function renderSlopes(){
   const visible = state.slopes.filter(slopeMatches);
   const asPoints = map.getZoom() < POINT_ZOOM;
   const useCasing = !asPoints && visible.length <= 4000;
+
   for(const s of visible){
     match++;
     const pop=slopePopup(s);
@@ -614,7 +615,8 @@ function renderResults(){
     .sort((a,b)=>a.d.km-b.d.km).slice(0,100);
   if(!rows.length){ list.innerHTML='<div class="m">Nic nevyhovuje filtrům v tomto okruhu.</div>'; return; }
   list.innerHTML=rows.map(({s,d})=>`<div class="item" data-lat="${s.coords[0][0]}" data-lon="${s.coords[0][1]}">
-    <b>${s.name||"Sjezdovka"}</b> <span class="badge" style="background:${DIFF[s.diff].c}">${DIFF[s.diff].l}</span><br>
+    <b>${s._resort?s._resort.name:s._area?s._area.name:"Areál neznámý"}</b><br>
+    <span style="font-size:13px;font-weight:600">Sjezdovka: ${s.name||"—"}</span> <span class="badge" style="background:${DIFF[s.diff].c}">${DIFF[s.diff].l}</span><br>
     <span class="m">${fmtLen(s.len)} · ${d.road?"🚗":"📏"} ${d.km.toFixed(1)} km od bodu</span></div>`).join("");
   list.querySelectorAll(".item").forEach(el=>el.onclick=()=>{ map.setView([+el.dataset.lat,+el.dataset.lon],13); box.style.display="none"; });
 }
