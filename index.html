@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ski Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#eef2f7; --surface:#ffffff; --surface-2:#f1f5f9; --border:#e2e8f0; --border-2:#cbd5e1;
+    --text:#0f172a; --muted:#64748b; --accent:#1d6ff2; --accent-2:#0b57d0;
+    --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+    --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.10);
+    --shadow-sm:0 1px 2px rgba(15,23,42,.08);
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  #map{position:absolute;inset:0;background:#dfe7ef}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
+  .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:15px;flex:0 0 auto}
+  .iconbtn:hover{background:var(--surface-2)}
+
+  /* ---------- PANEL ---------- */
+  #panel{position:absolute;top:14px;left:14px;width:344px;max-height:calc(100% - 28px);display:flex;flex-direction:column;z-index:1000;overflow:hidden}
+  .brand{display:flex;align-items:center;gap:11px;padding:14px 14px 12px}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(150deg,#2f7fe0,#1d6ff2);color:#fff;display:grid;place-items:center;font-size:20px;flex:0 0 auto;box-shadow:var(--shadow-sm)}
+  .brand .t{font-weight:800;font-size:16.5px;letter-spacing:-.01em;line-height:1.1}
+  .brand .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .brand .grow{flex:1}
+  #panelBody{overflow:auto;padding:0 14px 14px}
+
+  .sec{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+  .sec:first-child{border-top:0;margin-top:0;padding-top:2px}
+  .sechead{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:9px;display:flex;align-items:center;justify-content:space-between}
+
+  .searchrow{display:flex;gap:8px}
+  input[type=text],input[type=number]{width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13.5px;font-family:inherit}
+  input[type=text]:focus,input[type=number]:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(29,111,242,.12)}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:600;font-size:13.5px;font-family:inherit;cursor:pointer;width:100%;transition:.12s}
+  .btn:hover{background:var(--accent-2)}
+  .btn.sec2{background:var(--surface);color:var(--text);border:1px solid var(--border-2)}
+  .btn.sec2:hover{background:var(--surface-2)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+
+  .switch{display:flex;align-items:center;gap:11px;font-size:13.5px;cursor:pointer;padding:6px 0}
+  .switch input{appearance:none;width:38px;height:22px;border-radius:20px;background:var(--border-2);position:relative;transition:.16s;cursor:pointer;flex:0 0 auto;margin:0}
+  .switch input:checked{background:var(--accent)}
+  .switch input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.16s;box-shadow:var(--shadow-sm)}
+  .switch input:checked::after{left:18px}
+
+  .opt{display:flex;align-items:center;gap:9px;font-size:13.5px;padding:6px 0;cursor:pointer}
+  .opt input{appearance:none;width:18px;height:18px;border:1.5px solid var(--border-2);border-radius:5px;cursor:pointer;flex:0 0 auto;margin:0;position:relative;background:#fff}
+  .opt input:checked{background:var(--accent);border-color:var(--accent)}
+  .opt input:checked::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+  .swatch{width:14px;height:14px;border-radius:4px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:20px;background:var(--surface-2);outline:none;margin:8px 0 2px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:var(--shadow-sm);cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--accent);border:3px solid #fff;cursor:pointer}
+  .rangeval{font-size:12.5px;color:var(--muted)}
+  .rangeval b{color:var(--text)}
+
+  .seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit;transition:.12s}
+  .seg button.active{background:#fff;color:var(--text);box-shadow:var(--shadow-sm)}
+
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.45;margin:8px 0 0}
+  #spin{display:none;align-items:center;gap:9px;font-size:12.5px;color:var(--muted);margin-top:10px}
+  .sk{width:15px;height:15px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:14px;left:372px;z-index:1000;display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:12.5px;box-shadow:var(--shadow-sm);white-space:nowrap}
+  .pill b{color:var(--accent);font-weight:700}
+
+  /* ---------- LEGEND ---------- */
+  #legend{position:absolute;bottom:14px;left:14px;z-index:1000;padding:10px 13px;font-size:12.5px;cursor:pointer;user-select:none;max-width:230px}
+  #legend .head{font-weight:700;display:flex;align-items:center;gap:7px}
+  #legend .caret{color:var(--muted);transition:transform .15s;display:inline-block}
+  #legend.open .caret{transform:rotate(90deg)}
+  #legend .body{display:none;margin-top:9px}
+  #legend.open .body{display:block}
+  #legend .row{display:flex;align-items:center;gap:8px;margin:5px 0;color:var(--muted)}
+  #legend .ln{width:20px;height:4px;border-radius:3px}
+  #legend .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+
+  /* ---------- RESULTS ---------- */
+  #results{position:absolute;top:14px;right:14px;width:336px;max-height:calc(100% - 28px);overflow:auto;z-index:1000;display:none;padding:14px}
+  #results h2{font-size:14px;margin:0 0 10px;font-weight:700}
+  #results .item{padding:11px 12px;border:1px solid var(--border);border-radius:11px;margin-bottom:8px;font-size:13px;cursor:pointer;background:var(--surface);transition:.12s}
+  #results .item:hover{border-color:var(--accent);box-shadow:var(--shadow-sm);transform:translateY(-1px)}
+  #results .m{color:var(--muted);font-size:11.5px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;color:#fff}
+
+  #toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:1200;padding:11px 16px;font-size:13px;display:none;max-width:82%;font-weight:500}
+  #toast.err{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+
+  .leaflet-popup-content{font-size:12.5px;color:var(--text);margin:12px 14px;line-height:1.5}
+  .leaflet-popup-content b{color:var(--text);font-weight:700}
+  .leaflet-popup-content a{color:var(--accent);text-decoration:none;font-weight:600}
+  .leaflet-popup-content a:hover{text-decoration:underline}
+  .leaflet-popup-content .links{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+  .leaflet-popup-content .dyn{margin-top:8px;padding-top:7px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}
+  .leaflet-popup-content-wrapper{border-radius:12px}
+  .arrow-ico{color:#1d6ff2;font-size:15px;font-weight:900;text-shadow:0 0 3px #fff,0 0 3px #fff}
+  .leaflet-bar a{border-radius:8px !important}
+
+  @media (max-width:760px){
+    #panel{width:calc(100% - 28px)}
+    #hud{left:14px;top:auto;bottom:60px}
+    #results{width:calc(100% - 28px)}
+    #legend{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="panel" class="card">
+  <div class="brand">
+    <div class="logo">⛷️</div>
+    <div>
+      <div class="t">Ski Atlas</div>
+      <div class="s">Sjezdovky &amp; areály · ČR a okolí</div>
+    </div>
+    <div class="grow"></div>
+    <button class="iconbtn" id="panelToggle" title="Sbalit / rozbalit">▾</button>
+  </div>
+  <div id="panelBody">
+    <div class="sec">
+      <div class="searchrow">
+        <input type="text" id="placeQ" placeholder="Místo a okruh — např. Brno, Praha, Mnichov…">
+        <button class="iconbtn" id="btnPlace" title="Najít místo a spustit okruh">🔎</button>
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <input type="number" id="pLat" step="0.0001" placeholder="lat">
+        <input type="number" id="pLon" step="0.0001" placeholder="lon">
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <input type="number" id="pRadius" value="60" min="5" max="200" placeholder="km">
+        <button class="btn sec2" id="btnGeo">📍 Moje poloha</button>
+      </div>
+      <div class="sechead" style="margin:12px 0 6px">Vzdálenost</div>
+      <div class="seg" id="modeSeg">
+        <button data-mode="air" class="active">Vzdušnou čarou</button>
+        <button data-mode="road">Po silnici</button>
+      </div>
+      <select id="pMode" style="display:none"><option value="air">air</option><option value="road">road</option></select>
+      <div class="grid2" style="margin-top:8px">
+        <button class="btn" id="btnPlan">Hledat v okruhu</button>
+        <button class="btn sec2" id="btnClearPlan">Zrušit</button>
+      </div>
+      <div class="hint">Okruh od bodu, přes hranice. „Po silnici" dotáhne reálnou vzdálenost (OSRM).</div>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Země</div>
+      <div id="countryBox" class="cols2"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Obtížnost</div>
+      <div id="diffBox"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Minimální délka</div>
+      <input type="range" id="minLen" min="0" max="2500" step="100" value="0">
+      <div class="rangeval">≥ <b id="minLenVal">0</b> m</div>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Typ lanovky u sjezdovky</div>
+      <div id="liftBox"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Zobrazení</div>
+      <label class="switch"><input type="checkbox" id="onlyOpen"> Jen sjezdovky u areálu v provozu</label>
+      <label class="switch"><input type="checkbox" id="showArrows"> Šipky směru sjezdovek</label>
+      <label class="switch"><input type="checkbox" id="autoLoad" checked> Načítat automaticky při posunu</label>
+    </div>
+
+    <div class="sec">
+      <div class="sechead">Data</div>
+      <div class="grid2">
+        <button class="btn" id="btnLoadView">Načíst sjezdovky</button>
+        <button class="btn sec2" id="btnLoadCZ">Celá ČR</button>
+      </div>
+      <div class="hint">Oddáleno = <b>body</b> (cíl), přiblíženo = <b>svahy</b>. Načítá se automaticky.</div>
+      <div id="spin"><span class="sk"></span><span id="spinTxt">Načítám…</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="pill">Sjezdovek <b id="cSlopes">0</b></div>
+  <div class="pill">Lanovek <b id="cLifts">0</b></div>
+  <div class="pill">Vyhovuje <b id="cMatch">0</b></div>
+</div>
+
+<div id="results" class="card">
+  <h2 id="resTitle">Výsledky</h2>
+  <div id="resList"></div>
+</div>
+
+<div id="legend" class="card">
+  <div class="head">Legenda <span class="caret">▸</span></div>
+  <div class="body">
+    <div class="row"><span class="ln" style="background:#22a35a"></span>zelená (nováček)</div>
+    <div class="row"><span class="ln" style="background:#2f7fe0"></span>modrá (lehká)</div>
+    <div class="row"><span class="ln" style="background:#e0342f"></span>červená (střední)</div>
+    <div class="row"><span class="ln" style="background:#1f2937"></span>černá (těžká)</div>
+    <div class="row"><span class="ln" style="background:#ea8a1f"></span>freeride</div>
+  </div>
+</div>
+
+<div id="toast" class="card"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script>
+/* ================== KONFIGURACE ================== */
+const LR_INDEX   = "https://liftradar.eu/json/index.json";
+const AREAS_URL  = "https://tiles.openskimap.org/geojson/ski_areas.geojson"; // OpenSkiData, ODbL
+const TILE_URL   = (x,y)=>`https://tiles.liftradar.eu/ski/v1/10/${x}/${y}.json`; // sjezdovky+lanovky, ODbL
+const TILE_Z     = 10;
+const MAX_TILES  = 900; // strop počtu dlaždic na jeden pohled (celá ČR ~ 440)
+const POINT_ZOOM = 12;
+
+const DIFF = {
+  novice:      {c:"#22a35a", l:"Zelená (nováček)"},
+  easy:        {c:"#2f7fe0", l:"Modrá (lehká)"},
+  intermediate:{c:"#e0342f", l:"Červená (střední)"},
+  advanced:    {c:"#1f2937", l:"Černá (těžká)"},
+  expert:      {c:"#0b1220", l:"Černá+ (expert)"},
+  freeride:    {c:"#ea8a1f", l:"Freeride"},
+  other:       {c:"#94a3b8", l:"Neuvedeno"}
+};
+const LIFT = {
+  chair_lift:{l:"Sedačka",cat:"chair"}, gondola:{l:"Kabinková lanovka",cat:"gondola"},
+  cable_car:{l:"Visutá lanovka",cat:"gondola"}, drag_lift:{l:"Vlek (poma)",cat:"drag"},
+  "t-bar":{l:"T-bar",cat:"drag"}, platter:{l:"Kotvový vlek",cat:"drag"},
+  rope_tow:{l:"Lanový vlek",cat:"drag"}, magic_carpet:{l:"Pohyblivý pás",cat:"carpet"},
+  mixed_lift:{l:"Kombinovaná",cat:"mixed"}, "yes":{l:"Jiná lanovka",cat:"other"}
+};
+const LIFT_CATS = { chair:{l:"Sedačka"}, gondola:{l:"Gondola / kabinka"}, drag:{l:"Vlek (poma / T-bar)"}, carpet:{l:"Pohyblivý pás"} };
+const CZ_BBOX = [48.55,12.09,51.06,18.86];
+const COUNTRIES = {
+  cz:{l:"Česko"}, sk:{l:"Slovensko"}, at:{l:"Rakousko"}, de:{l:"Německo"}, pl:{l:"Polsko"},
+  it:{l:"Itálie"}, ch:{l:"Švýcarsko"}, si:{l:"Slovinsko"}, fr:{l:"Francie"}, hu:{l:"Maďarsko"}
+};
+const NAME2ISO = {Czechia:"cz",Slovakia:"sk",Austria:"at",Germany:"de",Poland:"pl",
+  Italy:"it",Switzerland:"ch",Slovenia:"si",France:"fr",Hungary:"hu"};
+const COUNTRIES_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
+
+/* ================== MAPA ================== */
+const map = L.map("map", {zoomControl:true, preferCanvas:true}).setView([50.05,15.3], 8);
+const baseEsriTopo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom:19, attribution:'Tiles &copy; Esri, HERE, Garmin, USGS'}).addTo(map);
+const baseOpenTopo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+  {maxZoom:17, subdomains:"abc", attribution:'&copy; OpenTopoMap (CC-BY-SA), &copy; OpenStreetMap'});
+const baseEsriImg = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom:19, attribution:'Tiles &copy; Esri, Maxar, Earthstar Geographics'});
+const baseOSM = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'&copy; OpenStreetMap'});
+L.control.layers(
+  {"Terén (Esri Topo)": baseEsriTopo, "Topo (OpenTopoMap)": baseOpenTopo, "Satelit (Esri)": baseEsriImg, "OSM": baseOSM},
+  null, {position:"topright", collapsed:false}).addTo(map);
+
+const layerSlopes = L.layerGroup().addTo(map);
+const layerLifts  = L.layerGroup().addTo(map);
+const layerPlan   = L.layerGroup().addTo(map);
+
+/* ================== STAV ================== */
+const state = {
+  slopes: [], lifts: [], areas: [], resorts: [], resortById: {}, siteByResort: {},
+  filters: {diffs:new Set(Object.keys(DIFF)), minLen:0, liftCats:new Set(Object.keys(LIFT_CATS)),
+            countries:new Set(Object.keys(COUNTRIES)), onlyOpen:false, arrows:false},
+  plan: null, auto: true, _match: 0
+};
+
+/* ================== POMOCNÉ ================== */
+const R = 6371000;
+function hav(a,b){
+  const toR = x=>x*Math.PI/180;
+  const dLat = toR(b[0]-a[0]), dLon = toR(b[1]-a[1]);
+  const s = Math.sin(dLat/2)**2 + Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function lineLen(coords){ let d=0; for(let i=1;i<coords.length;i++) d+=hav(coords[i-1],coords[i]); return d; }
+function bearing(a,b){
+  const toR=x=>x*Math.PI/180, toD=x=>x*180/Math.PI;
+  const y=Math.sin(toR(b[1]-a[1]))*Math.cos(toR(b[0]));
+  const x=Math.cos(toR(a[0]))*Math.sin(toR(b[0]))-Math.sin(toR(a[0]))*Math.cos(toR(b[0]))*Math.cos(toR(b[1]-a[1]));
+  return (toD(Math.atan2(y,x))+360)%360;
+}
+function midPoint(coords){
+  const total=lineLen(coords); let acc=0;
+  for(let i=1;i<coords.length;i++){
+    const seg=hav(coords[i-1],coords[i]);
+    if(acc+seg>=total/2){const t=(total/2-acc)/seg;return [coords[i-1][0]+(coords[i][0]-coords[i-1][0])*t, coords[i-1][1]+(coords[i][1]-coords[i-1][1])*t, bearing(coords[i-1],coords[i])];}
+    acc+=seg;
+  }
+  return [coords[0][0],coords[0][1],0];
+}
+function fmtLen(m){return m>=1000 ? (m/1000).toFixed(1)+" km" : Math.round(m)+" m";}
+function toast(msg, err){const t=document.getElementById("toast");t.textContent=msg;t.className="card"+(err?" err":"");t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none", err?7000:3200);}
+function setSpin(on, txt){document.getElementById("spin").style.display=on?"flex":"none"; if(txt)document.getElementById("spinTxt").textContent=txt;}
+function normDiff(d){ if(d==="difficult") return "advanced"; return DIFF[d]?d:"other"; }
+function debounce(fn,ms){let t;return (...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};}
+
+/* ================== ZEMĚ (hranice) ================== */
+let countryGeoms = null;
+async function loadCountries(){
+  try{
+    const r = await fetch(COUNTRIES_URL); const topo = await r.json();
+    const fc = topojson.feature(topo, topo.objects.countries);
+    countryGeoms = {};
+    for(const f of fc.features){
+      const iso = NAME2ISO[f.properties && f.properties.name];
+      if(!iso) continue;
+      countryGeoms[iso] = { geom:f.geometry, bbox:geomBBox(f.geometry) };
+    }
+    assignCountries(); render();
+  }catch(e){ countryGeoms = null; toast("Hranice zemí se nepodařilo načíst.", true); }
+}
+function geomBBox(g){
+  let s=90,w=180,n=-90,e=-180;
+  const walk = a => { if(typeof a[0]==="number"){ const [x,y]=a; if(y<s)s=y; if(y>n)n=y; if(x<w)w=x; if(x>e)e=x; } else a.forEach(walk); };
+  walk(g.coordinates); return [s,w,n,e];
+}
+function inRing(pt,ring){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+    if(((yi>pt[1])!==(yj>pt[1])) && (pt[0] < (xj-xi)*(pt[1]-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+function inGeom(pt,g){
+  const polys = g.type==="Polygon" ? [g.coordinates] : g.coordinates;
+  for(const poly of polys){
+    if(inRing(pt,poly[0])){
+      let hole=false; for(let h=1;h<poly.length;h++) if(inRing(pt,poly[h])){hole=true;break;}
+      if(!hole) return true;
+    }
+  }
+  return false;
+}
+function countryOf(lat,lon){
+  if(!countryGeoms) return null;
+  const pt=[lon,lat];
+  for(const iso in countryGeoms){
+    const b=countryGeoms[iso].bbox;
+    if(lat<b[0]||lat>b[2]||lon<b[1]||lon>b[3]) continue;
+    if(inGeom(pt,countryGeoms[iso].geom)) return iso;
+  }
+  return null;
+}
+function assignCountries(){
+  for(const s of state.slopes) if(!s.country) s.country = countryOf(s.coords[0][0], s.coords[0][1]);
+  for(const l of state.lifts)  if(!l.country) l.country = countryOf(l.coords[0][0], l.coords[0][1]);
+  for(const a of state.areas)  if(!a.country) a.country = countryOf(a.lat, a.lon);
+  for(const r of state.resorts){ const c=(r.country||"").toLowerCase(); r.country = c || countryOf(r.location.lat, r.location.lon); }
+}
+
+/* ================== DLAŽDICE SE SJEZDOVKAMI ================== */
+const lon2tile=(lon,z)=>Math.floor((lon+180)/360*Math.pow(2,z));
+const lat2tile=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z));};
+function tilesForBounds(b){
+  const x0=lon2tile(b.getWest(),TILE_Z), x1=lon2tile(b.getEast(),TILE_Z);
+  const y0=lat2tile(b.getNorth(),TILE_Z), y1=lat2tile(b.getSouth(),TILE_Z);
+  const list=[]; for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) list.push([x,y]);
+  return list;
+}
+const tileCache = new Map();
+function fetchTile(x,y){
+  const k=x+"/"+y;
+  if(tileCache.has(k)) return tileCache.get(k);
+  const p = fetch(TILE_URL(x,y)).then(r=>r.ok?r.json():null).catch(()=>null);
+  tileCache.set(k,p); return p;
+}
+async function mapLimit(items, limit, fn){
+  const out=new Array(items.length); let i=0;
+  const workers=Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(i<items.length){ const idx=i++; out[idx]=await fn(items[idx],idx); }
+  });
+  await Promise.all(workers); return out;
+}
+let tileToken=0;
+async function loadTiles(bounds){
+  const b = bounds || map.getBounds();
+  const list = tilesForBounds(b);
+  if(list.length > MAX_TILES){ toast(`Oblast je moc velká (${list.length} dlaždic) — přibli o kousek a načti znovu.`, true); return; }
+  const token = ++tileToken;
+  let done=0; setSpin(true, `Načítám dlaždice 0/${list.length}…`);
+  if(list.length > 120) toast(`Načítám ${list.length} dlaždic — u velké oblasti to chvíli potrvá…`);
+  const results = await mapLimit(list, 16, ([x,y])=>fetchTile(x,y).then(v=>{
+    done++; if(token===tileToken) setSpin(true, `Načítám dlaždice ${done}/${list.length}…`); return v;
+  }));
+  if(token!==tileToken) return;
+  const slopes=[], lifts=[], seenRun=new Set(), seenLift=new Set();
+  for(const t of results){
+    if(!t) continue;
+    const tAreas=t.areas||[];
+    const areaCats={};
+    for(const lf of (t.lifts||[])){
+      const cat=(LIFT[lf.type]||LIFT["yes"]).cat;
+      for(const ai of (lf.areas||[])){ (areaCats[ai]=areaCats[ai]||new Set()).add(cat); }
+    }
+    for(const rn of (t.runs||[])){
+      if(!(rn.uses||[]).includes("downhill")) continue;
+      if(rn.osm && seenRun.has(rn.osm)) continue; if(rn.osm) seenRun.add(rn.osm);
+      const coords=(rn.c||[]).map(c=>[c[1],c[0]]);
+      if(coords.length<2) continue;
+      const cats=new Set();
+      for(const ai of (rn.areas||[])) for(const c of (areaCats[ai]||[])) cats.add(c);
+      let lr = rn.lr || null;
+      if(!lr){ const a0=(rn.areas&&rn.areas.length)?tAreas[rn.areas[0]]:null; if(a0&&a0.lr) lr=a0.lr.id; }
+      slopes.push({id:rn.osm||rn.item, name:rn.name||"", diff:normDiff(rn.difficulty),
+        len:lineLen(coords), coords, liftCats:cats, lr, item:rn.item||null,
+        country: lr?lr.split("/")[0].toLowerCase():null});
+    }
+    for(const lf of (t.lifts||[])){
+      if(lf.osm && seenLift.has(lf.osm)) continue; if(lf.osm) seenLift.add(lf.osm);
+      const coords=(lf.c||[]).map(c=>[c[1],c[0]]);
+      if(coords.length<2) continue;
+      let lr=null; const a0=(lf.areas&&lf.areas.length)?tAreas[lf.areas[0]]:null; if(a0&&a0.lr) lr=a0.lr.id;
+      lifts.push({id:lf.osm, type:lf.type, cat:(LIFT[lf.type]||LIFT["yes"]).cat, name:"", coords,
+        lr, country: lr?lr.split("/")[0].toLowerCase():null});
+    }
+  }
+  state.slopes=slopes; state.lifts=lifts;
+  assignCountries(); linkResorts(); render();
+  setSpin(false);
+  toast(`Načteno ${slopes.length} sjezdovek a ${lifts.length} lanovek (${list.length} dlaždic).`);
+}
+
+/* ================== AREÁLY (OpenSkiData) ================== */
+async function loadAreas(){
+  setSpin(true,"Načítám areály…");
+  try{
+    const r=await fetch(AREAS_URL); const j=await r.json();
+    const areas=[];
+    for(const f of j.features){
+      const p=f.properties||{};
+      if(p.status!=="operating") continue;
+      const places=Array.isArray(p.places)?p.places:[p.places].filter(Boolean);
+      const pl=places.find(q=>q&&q.iso3166_1Alpha2)||places[0];
+      const iso=((pl&&pl.iso3166_1Alpha2)||"").toLowerCase();
+      if(!COUNTRIES[iso]) continue;
+      let lat=null,lon=null;
+      const walk=a=>{ if(typeof a[0]==="number"){ if(lat===null){lon=a[0];lat=a[1];} } else a.forEach(walk); };
+      walk(f.geometry.coordinates);
+      if(lat===null) continue;
+      const website=(p.websites&&p.websites[0])||null;
+      areas.push({name:p.name||"", lat, lon, country:iso, website, resortId:null});
+    }
+    state.areas=areas;
+    joinAreasToResorts();
+    linkResorts();
+    render();
+    toast(`Načteno ${areas.length} areálů.`);
+  }catch(e){ toast("Areály se nepodařilo načíst.", true); }
+  setSpin(false);
+}
+function joinAreasToResorts(){
+  for(const a of state.areas) a.resortId=null;
+  for(const r of state.resorts){
+    let best=null,bd=5000;
+    for(const a of state.areas){
+      const d=hav([a.lat,a.lon],[r.location.lat,r.location.lon]);
+      if(d<bd){bd=d;best=a;}
+    }
+    if(best) best.resortId=r.id;
+    else state.areas.push({name:r.name, lat:r.location.lat, lon:r.location.lon, country:r.country, website:null, resortId:r.id});
+  }
+  state.siteByResort={};
+  for(const a of state.areas){ if(a.resortId && a.website && !state.siteByResort[a.resortId]) state.siteByResort[a.resortId]=a.website; }
+}
+function resortFor(lr){ if(!lr) return null; const id=lr.split("/")[1]||lr; return state.resortById[id]||null; }
+function linkResorts(){
+  for(const s of state.slopes){
+    s._resort=resortFor(s.lr);
+    s._resortOpen=s._resort?(s._resort.status==="open"):null;
+    s._area=null;
+    if(!s._resort && state.areas.length){
+      let best=null,bd=3000;
+      for(const a of state.areas){ const d=hav(s.coords[0],[a.lat,a.lon]); if(d<bd){bd=d;best=a;} }
+      s._area=best;
+    }
+  }
+}
+
+/* ================== POPUPY + DETAILY ================== */
+function resortLabel(st){return st==="open"?'<span class="badge" style="background:#16a34a">v provozu</span>':st==="closed"?'<span class="badge" style="background:#dc2626">zavřeno</span>':'<span class="badge" style="background:#94a3b8">bez hlášení</span>';}
+function resortLinks(resortId){
+  if(!resortId) return "";
+  const r=state.resortById[resortId];
+  const country=(r&&r.country)||"cz";
+  const site=state.siteByResort[resortId]||null;
+  return `<div class="links">`+
+    (site?`<a href="${site}" target="_blank" rel="noopener">🌐 Web areálu ↗</a>`:"")+
+    `<a href="https://liftradar.eu/resort/${country}/${resortId}" target="_blank" rel="noopener">❄️ Detail na LiftRadar ↗</a>`+
+    `</div>`;
+}
+const detailCache=new Map();
+function resortDetails(country,resortId){
+  const key=country+"/"+resortId;
+  if(!detailCache.has(key)) detailCache.set(key,
+    fetch(`https://liftradar.eu/json/${country}/${resortId}.details.json`).then(r=>r.ok?r.json():null).catch(()=>null));
+  return detailCache.get(key);
+}
+map.on("popupopen", async (e)=>{
+  const root=e.popup.getElement(); if(!root) return;
+  const el=root.querySelector(".dyn"); if(!el||el.dataset.loaded) return;
+  el.dataset.loaded="1";
+  const lr=el.dataset.lr||"", item=el.dataset.item||"";
+  if(!lr){ el.textContent=""; return; }
+  const parts=lr.split("/");
+  const d=await resortDetails(parts[0],parts[1]);
+  const sid=item.split("/").pop();
+  const info=d&&d.slopes?(d.slopes.find(x=>x.id===sid)||null):null;
+  el.innerHTML = info
+    ? `<b>Detail sjezdovky</b><br>Stav: <b>${info.status||"—"}</b>`+
+      (info.length_m?`<br>Délka: <b>${info.length_m} m</b>`:"")+
+      ((info.map_bottom_m&&info.map_top_m)?`<br>Výška: ${info.map_bottom_m}–${info.map_top_m} m n. m.`:"")
+    : "Detail sjezdovky není k dispozici.";
+});
+function slopePopup(s){
+  const liftTxt = s.liftCats.size ? [...s.liftCats].map(c=>LIFT_CATS[c]?LIFT_CATS[c].l:"").join(", ") : "—";
+  let areaTxt="", links="";
+  if(s._resort){
+    areaTxt=`<br>Areál: <b>${s._resort.name}</b> (${resortLabel(s._resort.status)})`;
+    links=resortLinks(s._resort.id);
+  }else if(s._area){
+    areaTxt=`<br>Areál: <b>${s._area.name||"—"}</b>`;
+    if(s._area.website) links=`<div class="links"><a href="${s._area.website}" target="_blank" rel="noopener">🌐 Web areálu ↗</a></div>`;
+  }
+  return `<b>${s.name||"Sjezdovka"}</b><br>`+
+    `Obtížnost: <b>${DIFF[s.diff].l}</b><br>Délka: <b>${fmtLen(s.len)}</b><br>Lanovky: ${liftTxt}`+
+    (s.country?`<br>Země: <b>${COUNTRIES[s.country]?COUNTRIES[s.country].l:s.country}</b>`:"")+
+    areaTxt + links +
+    (s.lr&&s.item?`<div class="dyn" data-lr="${s.lr}" data-item="${s.item}">načítám detail…</div>`:"");
+}
+
+/* ================== FILTR + RENDER ================== */
+function slopeStyle(d){return {color:DIFF[d].c, weight:4.5, opacity:1, lineCap:"round", lineJoin:"round"};}
+function slopeMatches(s){
+  if(s.country && !state.filters.countries.has(s.country)) return false;
+  if(!state.filters.diffs.has(s.diff)) return false;
+  if(s.len < state.filters.minLen) return false;
+  const f=state.filters.liftCats;
+  if(f.size>0 && f.size<Object.keys(LIFT_CATS).length){
+    let hit=false; for(const c of s.liftCats){ if(f.has(c)){hit=true;break;} }
+    if(!hit) return false;
+  }
+  if(state.filters.onlyOpen && s._resortOpen===false) return false;
+  return true;
+}
+function render(){ renderSlopes(); updateHud(); renderResults(); }
+function updateHud(){
+  document.getElementById("cSlopes").textContent=state.slopes.length;
+  document.getElementById("cLifts").textContent=state.lifts.length;
+  document.getElementById("cMatch").textContent=state._match||0;
+}
+function renderSlopes(){
+  layerSlopes.clearLayers(); layerLifts.clearLayers();
+  let match=0;
+  for(const l of state.lifts){
+    if(!state.filters.liftCats.has(l.cat)) continue;
+    if(l.country && !state.filters.countries.has(l.country)) continue;
+    const col = l.cat==="chair"?"#7fd4ff":l.cat==="gondola"?"#c9a7ff":l.cat==="drag"?"#ffd24d":"#9fe6b0";
+    L.polyline(l.coords, {color:col, weight:1.2, opacity:.5, dashArray:"3,5", interactive:false}).addTo(layerLifts);
+  }
+  const visible = state.slopes.filter(slopeMatches);
+  const asPoints = map.getZoom() < POINT_ZOOM;
+  const useCasing = !asPoints && visible.length <= 4000;
+  for(const s of visible){
+    match++;
+    const pop=slopePopup(s);
+    if(asPoints){
+      const m=midPoint(s.coords);
+      L.circleMarker([m[0],m[1]], {radius:8, color:"#ffffff", weight:2.5, fillColor:DIFF[s.diff].c, fillOpacity:1}).bindPopup(pop).addTo(layerSlopes);
+      L.circleMarker([m[0],m[1]], {radius:2.6, color:"#ffffff", weight:1, fillColor:"#ffffff", fillOpacity:1, interactive:false}).addTo(layerSlopes);
+    }else{
+      if(useCasing) L.polyline(s.coords, {color:"#ffffff", weight:7.4, opacity:.9, lineCap:"round", lineJoin:"round", interactive:false}).addTo(layerSlopes);
+      L.polyline(s.coords, slopeStyle(s.diff)).bindPopup(pop).addTo(layerSlopes);
+      if(state.filters.arrows){
+        const m=midPoint(s.coords);
+        const ico=L.divIcon({className:"", html:`<div class="arrow-ico" style="transform:rotate(${m[2]}deg)">➤</div>`, iconSize:[16,16]});
+        L.marker([m[0],m[1]],{icon:ico,interactive:false}).addTo(layerSlopes);
+      }
+    }
+  }
+  state._match=match;
+}
+function renderResults(){
+  const box=document.getElementById("results"), list=document.getElementById("resList");
+  if(!state.plan){ box.style.display="none"; return; }
+  box.style.display="block";
+  document.getElementById("resTitle").textContent=`Okruh ${state.plan.rKm} km — výsledky`;
+  const rows=state.slopes.filter(slopeMatches)
+    .map(s=>({s, d:planDist(s)}))
+    .filter(x=>x.d.km<=state.plan.rKm)
+    .sort((a,b)=>a.d.km-b.d.km).slice(0,100);
+  if(!rows.length){ list.innerHTML='<div class="m">Nic nevyhovuje filtrům v tomto okruhu.</div>'; return; }
+  list.innerHTML=rows.map(({s,d})=>`<div class="item" data-lat="${s.coords[0][0]}" data-lon="${s.coords[0][1]}">
+    <b>${s.name||"Sjezdovka"}</b> <span class="badge" style="background:${DIFF[s.diff].c}">${DIFF[s.diff].l}</span><br>
+    <span class="m">${fmtLen(s.len)} · ${d.road?"🚗":"📏"} ${d.km.toFixed(1)} km od bodu</span></div>`).join("");
+  list.querySelectorAll(".item").forEach(el=>el.onclick=()=>{ map.setView([+el.dataset.lat,+el.dataset.lon],13); box.style.display="none"; });
+}
+
+/* ================== NAČÍTÁNÍ / PLÁNOVAČ ================== */
+async function loadResorts(){
+  try{
+    const r=await fetch(LR_INDEX); const j=await r.json();
+    const arr=Array.isArray(j)?j:(j.resorts||[]);
+    state.resorts=arr.map(x=>({...x, dist:null}));
+    state.resortById={}; for(const r2 of state.resorts) state.resortById[r2.id]=r2;
+    assignCountries(); joinAreasToResorts(); linkResorts(); render();
+  }catch(e){ toast("LiftRadar se nepodařilo načíst (živý stav nebude).", true); }
+}
+async function computeRoadDistances(origin, pts){
+  const out=new Array(pts.length).fill(null);
+  const CHUNK=250;
+  for(let i=0;i<pts.length;i+=CHUNK){
+    const slice=pts.slice(i,i+CHUNK);
+    const coords=[origin,...slice].map(c=>c[1].toFixed(5)+","+c[0].toFixed(5)).join(";");
+    try{
+      const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance`);
+      const j=await r.json();
+      if(j.code==="Ok" && j.distances){ const row=j.distances[0];
+        for(let k=0;k<slice.length;k++) out[i+k]= (row[k+1]==null)?null:row[k+1]/1000; }
+    }catch(e){}
+    if(i+CHUNK<pts.length) await new Promise(res=>setTimeout(res,1100));
+  }
+  return out;
+}
+function planDist(s){
+  const p=state.plan;
+  if(p.mode==="road" && s._resort && p.resortRoad && p.resortRoad[s._resort.id]!=null) return {km:p.resortRoad[s._resort.id], road:true};
+  return {km:Math.min(...s.coords.map(c=>hav([p.lat,p.lon],c)))/1000, road:false};
+}
+async function setPlan(lat,lon,rKm,mode){
+  state.plan={lat,lon,rKm,mode:mode||"air"};
+  for(const a of state.areas) a.roadKm=null;
+  layerPlan.clearLayers();
+  L.marker([lat,lon]).addTo(layerPlan).bindPopup("Střed hledání").openPopup();
+  if(state.plan.mode==="air") L.circle([lat,lon],{radius:rKm*1000,color:"#1d6ff2",weight:1.5,fillColor:"#1d6ff2",fillOpacity:.08}).addTo(layerPlan);
+  for(const r of state.resorts) r.dist=hav([lat,lon],[r.location.lat,r.location.lon]);
+  const dLat=rKm/111, dLon=rKm/(111*Math.max(0.2,Math.cos(lat*Math.PI/180)));
+  const b=L.latLngBounds([[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]]);
+  map.fitBounds(b);
+  if(state.plan.mode==="road"){
+    setSpin(true,"Počítám vzdálenosti po silnici…");
+    const cand=state.areas.filter(a=>hav([lat,lon],[a.lat,a.lon])<=rKm*1000);
+    const road=await computeRoadDistances([lat,lon], cand.map(a=>[a.lat,a.lon]));
+    cand.forEach((a,i)=>a.roadKm=road[i]);
+    const rr={};
+    for(const a of cand){ if(a.resortId && a.roadKm!=null) rr[a.resortId]=Math.min(rr[a.resortId]??Infinity,a.roadKm); }
+    state.plan.resortRoad=rr;
+    setSpin(false); render();
+  }
+  await loadTiles(b);
+}
+
+/* ================== UI ================== */
+function buildCheckboxes(){
+  const db=document.getElementById("diffBox");
+  db.innerHTML=Object.entries(DIFF).map(([k,v])=>
+    `<label class="opt"><input type="checkbox" data-diff="${k}" checked><span class="swatch" style="background:${v.c}"></span>${v.l}</label>`).join("");
+  db.querySelectorAll("input").forEach(i=>i.onchange=()=>{ const k=i.dataset.diff; i.checked?state.filters.diffs.add(k):state.filters.diffs.delete(k); render(); });
+  const lb=document.getElementById("liftBox");
+  lb.innerHTML=Object.entries(LIFT_CATS).map(([k,v])=>
+    `<label class="opt"><input type="checkbox" data-lift="${k}" checked>${v.l}</label>`).join("");
+  lb.querySelectorAll("input").forEach(i=>i.onchange=()=>{ const k=i.dataset.lift; i.checked?state.filters.liftCats.add(k):state.filters.liftCats.delete(k); render(); });
+  const cb=document.getElementById("countryBox");
+  cb.innerHTML=Object.entries(COUNTRIES).map(([k,v])=>
+    `<label class="opt"><input type="checkbox" data-country="${k}" checked>${v.l}</label>`).join("");
+  cb.querySelectorAll("input").forEach(i=>i.onchange=()=>{ const k=i.dataset.country; i.checked?state.filters.countries.add(k):state.filters.countries.delete(k); render(); });
+}
+document.getElementById("minLen").oninput=e=>{ state.filters.minLen=+e.target.value; document.getElementById("minLenVal").textContent=e.target.value; render(); };
+document.getElementById("onlyOpen").onchange=e=>{state.filters.onlyOpen=e.target.checked; render();};
+document.getElementById("showArrows").onchange=e=>{state.filters.arrows=e.target.checked; render();};
+document.getElementById("autoLoad").onchange=e=>{state.auto=e.target.checked;};
+document.getElementById("legend").onclick=()=>document.getElementById("legend").classList.toggle("open");
+document.getElementById("panelToggle").onclick=()=>{
+  const p=document.getElementById("panel"), b=document.getElementById("panelBody");
+  const hidden=b.style.display==="none";
+  b.style.display=hidden?"":"none";
+  document.getElementById("panelToggle").textContent=hidden?"▾":"▸";
+};
+document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active"); document.getElementById("pMode").value=b.dataset.mode;
+});
+document.getElementById("btnLoadView").onclick=()=>loadTiles(map.getBounds());
+document.getElementById("btnLoadCZ").onclick=()=>{
+  const b=L.latLngBounds([[CZ_BBOX[0],CZ_BBOX[1]],[CZ_BBOX[2],CZ_BBOX[3]]]);
+  map.fitBounds(b); loadTiles(b);
+};
+document.getElementById("btnGeo").onclick=()=>{
+  if(!navigator.geolocation) return toast("Prohlížeč nepodporuje geolokaci.",true);
+  navigator.geolocation.getCurrentPosition(p=>{
+    document.getElementById("pLat").value=p.coords.latitude.toFixed(4);
+    document.getElementById("pLon").value=p.coords.longitude.toFixed(4);
+    toast("Poloha načtena.");
+  },()=>toast("Polohu nelze získat.",true));
+};
+async function searchPlaceAndPlan(){
+  const q=document.getElementById("placeQ").value.trim(); if(!q) return;
+  toast("Hledám místo…");
+  let g=null;
+  try{
+    const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q));
+    const j=await r.json();
+    if(j.length) g={lat:+j[0].lat, lon:+j[0].lon, label:j[0].display_name};
+  }catch(e){}
+  if(!g) return toast("Místo nenalezeno.",true);
+  document.getElementById("pLat").value=g.lat.toFixed(4);
+  document.getElementById("pLon").value=g.lon.toFixed(4);
+  toast("Nalezeno: "+g.label.split(",").slice(0,2).join(","));
+  const rKm=Math.min(200,+document.getElementById("pRadius").value||60);
+  setPlan(g.lat,g.lon,rKm, document.getElementById("pMode").value);
+}
+document.getElementById("btnPlace").onclick=searchPlaceAndPlan;
+document.getElementById("placeQ").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); searchPlaceAndPlan(); } });
+document.getElementById("btnPlan").onclick=()=>{
+  const lat=+document.getElementById("pLat").value, lon=+document.getElementById("pLon").value;
+  const rKm=Math.min(200,+document.getElementById("pRadius").value||60);
+  if(!isFinite(lat)||!isFinite(lon)) return toast("Zadej platný bod (lat/lon) nebo použij Moje poloha.",true);
+  setPlan(lat,lon,rKm, document.getElementById("pMode").value);
+};
+document.getElementById("btnClearPlan").onclick=()=>{
+  state.plan=null; layerPlan.clearLayers();
+  for(const r of state.resorts) r.dist=null;
+  for(const a of state.areas) a.roadKm=null;
+  document.getElementById("results").style.display="none";
+  render();
+};
+map.on("moveend", debounce(()=>{ if(state.auto) loadTiles(map.getBounds()); }, 900));
+map.on("zoomend", debounce(()=>{ renderSlopes(); updateHud(); }, 200));
+
+/* ================== START ================== */
+buildCheckboxes();
+loadCountries();
+loadResorts();
+loadAreas();
+loadTiles(); // sjezdovky se načtou rovnou při otevření (aktuální pohled)
+</script>
+</body>
+</html>
