@@ -1,0 +1,31 @@
+# SSH klíče a tajemství — NIKDY necommitovat
+*.key
+*.key.pub
+*.pem
+.env
+.env.*
+secrets/
+config.local.*
+.db-credentials.txt
+config.local.php
+*.local.php
+
+# Windows
+Thumbs.db
+Desktop.ini
+*.log
+
+# IDE
+.vs/
+.vscode/settings.json
+*.suo
+*.user
+
+# OS
+.DS_Store
+
+# Lokální data / cache
+data/
+cache/
+node_modules/
+vendor/
